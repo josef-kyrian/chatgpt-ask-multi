@@ -1,6 +1,6 @@
 # Privacy Policy — Ask ChatGPT Multi
 
-**Last updated:** 2026-04-16
+**Last updated:** 2026-11-04
 
 ## Summary
 
@@ -9,7 +9,8 @@ This extension collects nothing, transmits nothing, and stores nothing outside y
 ## What the extension does
 
 - Runs only on `chatgpt.com` and `chat.openai.com`
-- When you click the native **"Ask ChatGPT"** popup or the extension's **📎 Quote** fallback button, it reads the text you have selected on the page and writes it into the ChatGPT composer as a markdown blockquote
+- When you click the extension's **📎 Quote** button or press **`>`** with text selected outside editable fields, it reads that selection and inserts it into the ChatGPT composer as a Markdown quote
+- It remembers the last cursor position for each composer while the page is open; it does not change the native **"Ask ChatGPT"** popup or read or modify the system clipboard
 - That's the entire operation
 
 ## What the extension does not do
@@ -26,7 +27,7 @@ The same data that would go there if you typed manually: whatever you put in the
 
 ## Source
 
-The extension is open source ([GitHub](https://github.com/pranay0064/chatgpt-ask-multi)) and under 150 lines of runtime code. You can audit everything it does.
+The extension is open source ([GitHub](https://github.com/pranay0064/chatgpt-ask-multi)). Its runtime code is in `src/content.ts` and `src/composer.ts`, so you can audit everything it does.
 
 ## Contact
 

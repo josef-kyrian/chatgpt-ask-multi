@@ -2,7 +2,7 @@
 
 > Stack multiple quoted follow-ups into one ChatGPT message — without ever leaving the composer.
 
-A tiny Chrome extension that adds a green **📎 Quote** button next to any text you select on chatgpt.com. Clicking it appends the selection into the composer as a markdown blockquote and drops the cursor on a fresh blank line so you can type your comment. Quote again → stacks below. Quote again → stacks below. Send when you're ready.
+A tiny Chrome extension that adds a green **📎 Quote** button next to any text you select on chatgpt.com. Clicking it inserts the selection as a Markdown quote (`> selected text`) at your last cursor position in the composer, preserving existing text and formatting. One blank line separates the quote from the cursor where you can type your comment. Quote again → stacks below. Quote again → stacks below. Send when you're ready.
 
 No widget. No side panel. No API key. ChatGPT's own "Ask ChatGPT" popup is left completely alone — use it when you want the native single-quote behavior, use our Quote button when you want to stack.
 
@@ -61,7 +61,7 @@ Then in Chrome: `chrome://extensions` → Developer mode → **Load unpacked** �
 ### The basic flow
 
 1. In any ChatGPT reply, **select a passage** with your mouse
-2. Click the green **📎 Quote** button that appears next to the selection
+2. Click the green **📎 Quote** button that appears next to the selection, or press **`>`**
 3. The composer now contains:
    ```
    > your selected passage
@@ -73,6 +73,12 @@ Then in Chrome: `chrome://extensions` → Developer mode → **Load unpacked** �
 5. Select another passage → **📎 Quote** → it stacks below
 6. Keep going as long as you want
 7. Hit the normal ChatGPT **Send** button (↑ arrow)
+
+Quotes are inserted at your last cursor position in the composer. If you haven't placed the cursor yet, they are added at the end. The `>` characters remain literal text in the draft, with one blank line before your next comment. Existing quotes, formatting, and blank lines are preserved.
+
+In a long draft, the composer keeps the insertion cursor visible instead of jumping to the beginning. This also applies when you insert a quote in the middle of the draft.
+
+The keyboard shortcut uses whichever key combination types `>` on your keyboard. It works with mouse or keyboard selections outside editable fields. Typing `>` in the composer or other inputs works normally; holding the shortcut does not insert duplicate quotes or extra characters.
 
 > ChatGPT's own **💬 Ask ChatGPT** popup is unchanged — it still quotes one passage in its native style. Use it when that's what you want; use our **📎 Quote** button when you want to stack.
 
@@ -108,7 +114,7 @@ Send that, ChatGPT addresses all three in one reply.
 
 - **No API key.** The extension uses your existing chatgpt.com browser session, same as clicking around the site manually.
 - **No data leaves your browser.** Your selections and messages go only to chatgpt.com — exactly where they'd go if you typed them by hand. The extension has no servers, no telemetry, no analytics.
-- **No tracking.** No background requests, no bundled SDKs. Read [src/content.ts](src/content.ts) — it's under 150 lines.
+- **No tracking.** No background requests, no bundled SDKs. The runtime code is in [src/content.ts](src/content.ts) and [src/composer.ts](src/composer.ts).
 - **Host permissions** are limited to `chatgpt.com` and `chat.openai.com`. The extension does nothing on any other site.
 
 ---
@@ -118,8 +124,11 @@ Send that, ChatGPT addresses all three in one reply.
 **The 📎 Quote button never appears.**
 Make sure you've selected at least 2 characters and that the extension is enabled on chatgpt.com. Check Chrome DevTools → Console for errors. If the button never shows, the content script isn't running — reload the extension on `chrome://extensions` and refresh chatgpt.com.
 
-**Extra blank lines are creeping in.**
-Already fixed in the latest release. If it still happens with a specific sequence, open an issue with the exact steps.
+**Existing quotes or formatting get changed.**
+Quote inserts new Markdown text through the editor's paste handler instead of replacing the entire draft with plain text. After rebuilding, reload the extension and refresh chatgpt.com to pick up the updated content script.
+
+**The button says "Quote failed".**
+The composer was not found, is not editable, or did not accept the paste. Click in the message box, select the passage again, and retry. If it persists, the editor integration may need updating after a ChatGPT change.
 
 **The composer selector stopped working after a chatgpt.com update.**
 The extension is small and there's one place to fix it: the `findComposer` helper at the top of [src/content.ts](src/content.ts). PRs welcome.
@@ -131,13 +140,16 @@ Not supported. The extension only runs on chatgpt.com itself.
 
 ## How it works (for contributors)
 
-- Content script runs only on `chatgpt.com` / `chat.openai.com` (see `manifest.json`)
-- `mouseup` listener watches for text selections and shows a small **📎 Quote** button positioned just below the selection's bounding box
-- Click handler calls `appendQuoteToComposer`, which reads the composer's current `innerText`, normalizes whitespace, appends `\n\n> <quote>\n\n`, and writes it back via `execCommand('insertText')` — the one reliable way to drive ChatGPT's ProseMirror composer from outside React
-- `normalizeBlankLines` collapses any run of 3+ newlines to 2, so round-tripping through the composer can't accumulate extra gaps
+- Content script runs only on `chatgpt.com` / `chat.openai.com`, starting at `document_start` (see `manifest.json`)
+- `mouseup` listener watches for text selections and shows a small **📎 Quote** button positioned just below the selection's bounding box; pressing `>` with a selection outside editable fields invokes the same quote action
+- Keyboard events are captured on `window` before ChatGPT can redirect typing to the composer. A selection outside editable fields takes precedence over focus; it is also retained during a modifier-key combination in case focus moves before `>` arrives
+- Selection changes remember the cursor for each composer instance before the user selects a passage elsewhere
+- Click handler calls `composer.insertQuote`, which restores that cursor and dispatches a paste containing an ordinary paragraph with literal Markdown quote markers and two trailing hard line breaks
+- The editor applies the insertion through its own paste handler, preserving existing document structure and undo history; plain textarea editors receive a Markdown blockquote through `setRangeText`
+- Quoted text is escaped through DOM text nodes; the system clipboard is neither read nor modified
 - We deliberately do **not** touch ChatGPT's own "Ask ChatGPT" popup — users who want the native single-quote behavior still have it
 
-Everything worth reading is in one file: [src/content.ts](src/content.ts).
+Selection and button handling live in [src/content.ts](src/content.ts); cursor tracking and insertion live in [src/composer.ts](src/composer.ts).
 
 ---
 
@@ -157,7 +169,7 @@ After a rebuild, hit the reload arrow on `chrome://extensions` and refresh your 
 
 Open to PRs on any of these:
 
-- [ ] Keyboard shortcut (e.g. ⌘⇧Q) to append the current selection without clicking the popup
+- [x] Keyboard shortcut (`>`) to insert the current selection without clicking the popup
 - [ ] Support selections from arbitrary web pages, with their source URL included in the quote
 - [ ] Edit/remove individual quote blocks from inside the composer
 - [ ] Firefox port (MV3 differences to sort out)

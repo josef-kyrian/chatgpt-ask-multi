@@ -1,21 +1,21 @@
 /**
- * Vkládání citací vlastní jen kurzor a nově vložený obsah; existující dokument
- * ponechává editoru, aby zachoval formátování a historii změn.
+ * Quote insertion owns the caret and newly inserted content, leaving the existing
+ * document to the editor to preserve formatting and undo history.
  */
 
-/** Slabé reference oddělují kurzory různých instancí editoru při navigaci stránky. */
+/** Weak references keep caret positions scoped to editor instances during navigation. */
 const cursors = new WeakMap<HTMLElement, Range | number>();
 
-/** Každý editor vlastní nejvýše jednu čekající kontrolu viditelnosti kurzoru. */
+/** Each editor owns at most one pending caret visibility check. */
 const cursorRevealFrames = new WeakMap<HTMLElement, number>();
 
-/** Druhý snímek zohlední překreslení promptu naplánované stránkou během prvního. */
+/** The second frame accounts for composer updates scheduled by the page during the first. */
 const cursorRevealFrameCount = 2;
 
-/** Malý odstup drží celý caret uvnitř obalu i při zaokrouhlování scrollu na pixely. */
+/** A small margin keeps the entire caret inside the viewport despite scroll rounding. */
 const cursorRevealMargin = 4;
 
-/** Změří i prázdný řádek za vloženým inline obalem, kde samotný caret nemá recty. */
+/** Measure empty lines after pasted inline wrappers, where the collapsed range has no rectangles. */
 function getCursorRect(editor: HTMLElement): DOMRect | null {
 	const selection = window.getSelection();
 	if (!selection?.rangeCount || !selection.isCollapsed || !editor.contains(selection.focusNode)) {
@@ -25,7 +25,7 @@ function getCursorRect(editor: HTMLElement): DOMRect | null {
 	let rectangle = range.getClientRects().item(0);
 	if (!rectangle?.height) {
 		let nextNode: Node | null = range.startContainer.childNodes[range.startOffset] ?? null;
-		// ChatGPT nechává caret na konci inline obalu; pomocný BR pak leží až vedle něj.
+		// ChatGPT leaves the caret at an inline wrapper's end, with its helper BR as a sibling.
 		for (let node: Node | null = range.startContainer; !nextNode && node && node !== editor; node = node.parentNode) {
 			nextNode = node.nextSibling;
 		}
@@ -38,7 +38,7 @@ function getCursorRect(editor: HTMLElement): DOMRect | null {
 	return rectangle?.height ? rectangle : null;
 }
 
-/** Odkryje caret ve všech vnořených obalech promptu; vnější stránku neposouvá. */
+/** Reveal the caret through the composer's nested scroll containers without scrolling the page. */
 function revealCursor(editor: HTMLElement): void {
 	const boundary = editor.closest('form');
 	for (let element: HTMLElement | null = editor; element && element !== boundary?.parentElement; element = element.parentElement) {
@@ -49,7 +49,7 @@ function revealCursor(editor: HTMLElement): void {
 		if (element.scrollHeight <= element.clientHeight || overflow === 'visible' || overflow === 'clip') {
 			continue;
 		}
-		// Každý posunutý obal změní souřadnice caretu vůči těm zbývajícím.
+		// Scrolling one container changes the caret coordinates relative to the remaining ancestors.
 		const caret = getCursorRect(editor);
 		if (!caret) {
 			return;
@@ -61,16 +61,16 @@ function revealCursor(editor: HTMLElement): void {
 			: caret.bottom > viewportBottom ? Math.ceil(caret.bottom - viewportBottom) : 0;
 		if (offset) {
 			element.scrollBy({
-				// Posouvá se jen o část nutnou k odkrytí kurzoru, ne vždy na konec dokumentu.
+				// Move only by the distance needed to reveal the caret.
 				top: offset,
-				// CSS smooth scroll by prodlužoval dobu, kdy je caret schovaný.
+				// Instant scrolling makes the caret visible as soon as insertion finishes.
 				behavior: 'instant',
 			});
 		}
 	}
 }
 
-/** Po událostech vložení odkryje skutečný caret, pokud uživatel mezitím nepřesunul výběr. */
+/** Reveal the inserted caret after layout unless the user has moved the selection. */
 function revealCursorAfterLayout(editor: HTMLElement): void {
 	const previousFrame = cursorRevealFrames.get(editor);
 	if (previousFrame !== undefined) {
@@ -81,10 +81,10 @@ function revealCursorAfterLayout(editor: HTMLElement): void {
 		cursorRevealFrames.delete(editor);
 		return;
 	}
-	// Živý Range přežije normalizaci textových uzlů bez závislosti na jejich identitě.
+	// A live Range tracks text node normalization without depending on node identity.
 	const cursor = selection.getRangeAt(0).cloneRange();
 	let remainingFrames = cursorRevealFrameCount;
-	/** Layout už zná novou výšku promptu; starší uživatelská akce nesmí přetáhnout scroll zpět. */
+	/** Use the updated composer dimensions without overriding a newer user action. */
 	function revealAfterFrame(): void {
 		cursorRevealFrames.delete(editor);
 		const currentSelection = window.getSelection();
@@ -103,7 +103,7 @@ function revealCursorAfterLayout(editor: HTMLElement): void {
 	cursorRevealFrames.set(editor, window.requestAnimationFrame(revealAfterFrame));
 }
 
-/** Zapamatuje místo vložení před tím, než uživatel označí citovaný text jinde. */
+/** Remember the insertion point before the user selects quoted text elsewhere. */
 export function rememberCursor(editor: HTMLElement): void {
 	if (editor instanceof HTMLTextAreaElement) {
 		if (document.activeElement === editor) {
@@ -126,11 +126,11 @@ export function rememberCursor(editor: HTMLElement): void {
 	cursors.set(editor, range);
 }
 
-/** Vrátí kurzor do stejného editoru, případně na konec nového nebo změněného dokumentu. */
+/** Restore the caret in the same editor, falling back to the end of a new or changed document. */
 function restoreCursor(editor: HTMLElement): void {
 	const saved = cursors.get(editor);
 	editor.focus({
-		// Obnovení focusu nesmí odscrollovat prompt k původnímu kurzoru editoru.
+		// Preserve scroll while restoring focus; caret visibility is handled after insertion.
 		preventScroll: true,
 	});
 
@@ -155,38 +155,38 @@ function restoreCursor(editor: HTMLElement): void {
 	}
 	selection.removeAllRanges();
 	selection.addRange(range);
-	// ProseMirror musí převzít obnovený DOM kurzor ještě před synchronním paste handlerem.
+	// Let ProseMirror adopt the restored DOM selection before its synchronous paste handler.
 	document.dispatchEvent(new Event('selectionchange'));
 }
 
-/** Sestaví doslovný Markdown se znakem > na každém řádku vybraného textu. */
+/** Prefix every source line with a literal Markdown quote marker. */
 function asBlockquote(quote: string): string {
 	return quote.split('\n').map(
-		/** Prázdný řádek zůstává součástí jedné víceřádkové citace. */
+		/** Keep blank lines inside the same multiline quote. */
 		(line) => line ? `> ${line}` : '>',
 	).join('\n');
 }
 
-/** Vloží Markdown jako obyčejný text a dvě zalomení nechají jeden prázdný řádek pro komentář. */
+/** Paste literal Markdown and two line breaks, leaving one blank line before the next comment. */
 function pasteQuote(editor: HTMLElement, markdown: string): boolean {
 	const paragraph = document.createElement('p');
-	// Clipboard kontrakt ProseMirror: nový odstavec, otevřený konec pro kurzor před případným zbytkem textu.
+	// ProseMirror clipboard contract: a new paragraph with an open end before any remaining text.
 	paragraph.setAttribute('data-pm-slice', '0 1 []');
 	for (const line of markdown.split('\n')) {
 		paragraph.append(document.createTextNode(line), document.createElement('br'));
 	}
-	// Poslední BR clipboard parser ignoruje; dvě předchozí zachovají doslovné \n\n.
+	// The clipboard parser drops the final BR; the preceding two preserve literal \n\n.
 	paragraph.append(document.createElement('br'), document.createElement('br'));
 
 	const clipboard = new DataTransfer();
 	clipboard.setData('text/html', paragraph.outerHTML);
 	clipboard.setData('text/plain', `${markdown}\n\n`);
 	const event = new ClipboardEvent('paste', {
-		// Událost zpracuje stejný handler jako běžné vložení textu do editoru.
+		// Use the editor's normal paste handler for the insertion.
 		bubbles: true,
-		// Převzetí události editorem potvrzuje preventDefault.
+		// The editor acknowledges the paste by calling preventDefault.
 		cancelable: true,
-		// Data žijí pouze v události; systémová schránka se nečte ani nemění.
+		// Data lives only in this event; the system clipboard is never read or changed.
 		clipboardData: clipboard,
 	});
 	const previousContent = editor.innerHTML;
@@ -194,7 +194,7 @@ function pasteQuote(editor: HTMLElement, markdown: string): boolean {
 	return event.defaultPrevented && editor.innerHTML !== previousContent;
 }
 
-/** Vloží citaci na poslední pozici kurzoru a nechá ho za ní připravený k psaní. */
+/** Insert a quote at the last caret position and leave the caret ready for typing. */
 export function insertQuote(editor: HTMLElement, text: string): boolean {
 	const quote = text.trim().replace(/\r\n?/g, '\n');
 	if (!quote || !editor.isConnected) {
@@ -214,11 +214,11 @@ export function insertQuote(editor: HTMLElement, text: string): boolean {
 		const insertion = `${separator}${markdown}\n\n`;
 		editor.setRangeText(insertion, offset, offset, 'end');
 		editor.dispatchEvent(new InputEvent('input', {
-			// React dostane oznámení o změně hodnoty provedené nativním textarea API.
+			// Notify React about the change made through the native textarea API.
 			bubbles: true,
-			// Událost popisuje pouze přidanou citaci, nikoli celý rozepsaný prompt.
+			// Describe only the inserted quote in the input event.
 			data: insertion,
-			// Textarea obsahuje prostý text bez strukturovaných bloků.
+			// Textareas receive plain text without document structure.
 			inputType: 'insertText',
 		}));
 	} else if (!pasteQuote(editor, markdown)) {

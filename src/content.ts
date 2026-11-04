@@ -11,21 +11,21 @@
 
 import * as composer from './composer';
 
-/** Tlačítko i klávesová zkratka přijímají stejně dlouhé označené pasáže. */
+/** The button and keyboard shortcut share the same minimum selection length. */
 const minimumQuoteLength = 2;
 
-/** Označená pasáž uchovaná jen během kombinace s modifikační klávesou. */
+/** Text and position of a page selection retained through a modifier-key combination. */
 interface PageSelection {
-	/** Text pro společnou akci tlačítka a klávesové zkratky. */
+	/** Selected text passed to the shared mouse and keyboard quote action. */
 	text: string;
-	/** Poloha nabídky i po případném přesunu výběru do promptu. */
+	/** Button position retained if the selection moves into the composer. */
 	bounds: DOMRect;
 }
 
-/** Tyto klávesy mohou před znakem > vyvolat automatický focus promptu. */
+/** These modifiers may trigger automatic composer focus before the > character arrives. */
 const shortcutModifierKeys = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 
-/** Najde editor rozepsané zprávy bez závislosti na interním stavu aplikace ChatGPT. */
+/** Locate the draft editor without depending on ChatGPT's internal application state. */
 function findComposer(): HTMLElement | null {
 	return (
 		document.getElementById('prompt-textarea') ??
@@ -34,7 +34,7 @@ function findComposer(): HTMLElement | null {
 	);
 }
 
-/** Při změně výběru uchová místo, kam patří příští citace z odpovědi. */
+/** Keep the insertion point for the next quote when the browser selection changes. */
 function rememberComposerCursor(): void {
 	const editor = findComposer();
 	if (editor) {
@@ -47,23 +47,23 @@ function rememberComposerCursor(): void {
 // appears next to the selection. Clicking it or pressing ">"
 // appends the selected text to the composer as a Markdown blockquote.
 
-/** Jediné plovoucí tlačítko znovu používané pro další označené pasáže. */
+/** Reuse one floating button for successive text selections. */
 let selectionBtn: HTMLButtonElement | null = null;
 
-/** Opakování držené zkratky nesmí po přesunu focusu psát další znaky do promptu. */
+/** Suppress held-key repeats after quoting moves focus into the composer. */
 let quoteShortcutKeyCode: string | null = null;
 
-/** Výběr před přesunem focusu platný pouze do další klávesy nebo ukončení kombinace. */
+/** Preserve the selection before focus moves, until the next key or the combination ends. */
 let quoteShortcutSelection: PageSelection | null = null;
 
-/** Schová nabídku citování, aniž by zasahovala do výběru nebo kurzoru editoru. */
+/** Hide the quote action without changing the page selection or editor caret. */
 function hideSelectionButton(): void {
 	if (selectionBtn) {
 		selectionBtn.style.display = 'none';
 	}
 }
 
-/** Tlačítko i klávesnice sdílejí vložení, focus, scroll a zobrazení případné chyby. */
+/** Mouse and keyboard actions share insertion, focus, scrolling, and failure feedback. */
 function quoteText(text: string): void {
 	quoteShortcutSelection = null;
 	const editor = findComposer();
@@ -77,12 +77,12 @@ function quoteText(text: string): void {
 	}
 }
 
-/** Kliknutí na nabídku ponechá označenou pasáž dostupnou až do vložení. */
+/** Keep the selected passage available until the button inserts it. */
 function preventSelectionButtonFocus(event: MouseEvent): void {
 	event.preventDefault();
 }
 
-/** Nabídne vložení vybrané pasáže a případné selhání oznámí přímo na tlačítku. */
+/** Offer to insert a selected passage and report insertion failures on the button. */
 function showSelectionButton(bounds: DOMRect, text: string): void {
 	if (!selectionBtn) {
 		selectionBtn = document.createElement('button');
@@ -94,7 +94,7 @@ function showSelectionButton(bounds: DOMRect, text: string): void {
 	const button = selectionBtn;
 	button.textContent = '📎 Quote';
 	button.title = 'Quote selected text (>)';
-	/** Vybraný text je snapshot; změna browserového výběru při focusu ho neztratí. */
+	/** Capture the selected text so a focus change cannot replace it before insertion. */
 	button.onclick = () => {
 		quoteText(text);
 	};
@@ -105,7 +105,7 @@ function showSelectionButton(bounds: DOMRect, text: string): void {
 	button.style.top = `${Math.max(8, y)}px`;
 }
 
-/** Zobrazí nabídku až nad ustáleným výběrem po uvolnění myši. */
+/** Show the quote action once the selection has settled after mouse release. */
 function showCurrentSelection(): void {
 	const selection = window.getSelection();
 	const text = selection?.toString().trim() ?? '';
@@ -117,7 +117,7 @@ function showCurrentSelection(): void {
 	showSelectionButton(rect, text);
 }
 
-/** Dokončení označení textu nabídne citování, kliknutí na nabídku ji neregeneruje. */
+/** Offer quoting after selection, without rebuilding the button when it is clicked. */
 function handleSelectionMouseUp(event: MouseEvent): void {
 	if (selectionBtn?.contains(event.target as Node)) {
 		return;
@@ -125,7 +125,7 @@ function handleSelectionMouseUp(event: MouseEvent): void {
 	setTimeout(showCurrentSelection, 10);
 }
 
-/** Uloží kurzor ještě před tím, než další kliknutí přesune výběr mimo editor. */
+/** Save the caret before another click moves the selection outside the editor. */
 function handleSelectionMouseDown(event: MouseEvent): void {
 	rememberComposerCursor();
 	if (selectionBtn?.contains(event.target as Node)) {
@@ -135,13 +135,13 @@ function handleSelectionMouseDown(event: MouseEvent): void {
 	hideSelectionButton();
 }
 
-/** Rozliší výběr uvnitř formulářů a rich-text editorů od citované pasáže na stránce. */
+/** Distinguish selections in form controls and rich-text editors from passages on the page. */
 function isEditingTarget(target: EventTarget | null): boolean {
 	const element = target instanceof HTMLElement ? target : target instanceof Node ? target.parentElement : null;
 	return !!element && (element.isContentEditable || !!element.closest('input, textarea, select, [role="textbox"]'));
 }
 
-/** Focus může zůstat v promptu; o citování rozhoduje umístění skutečného výběru. */
+/** The selection's location determines quoting eligibility even if the composer retains focus. */
 function readPageSelection(): PageSelection | null {
 	const selection = window.getSelection();
 	const text = selection?.toString().trim() ?? '';
@@ -154,7 +154,7 @@ function readPageSelection(): PageSelection | null {
 	};
 }
 
-/** Znak > cituje aktuální výběr mimo vstupní pole, nezávisle na rozložení klávesnice. */
+/** Quote the selection outside editable fields when > is typed, regardless of keyboard layout. */
 function handleQuoteKeyDown(event: KeyboardEvent): void {
 	if (event.repeat && quoteShortcutKeyCode === event.code) {
 		event.preventDefault();
@@ -177,12 +177,12 @@ function handleQuoteKeyDown(event: KeyboardEvent): void {
 	quoteShortcutKeyCode = event.code;
 	event.preventDefault();
 	event.stopImmediatePropagation();
-	// Nabídka zajistí stejnou chybovou zpětnou vazbu i při čistě klávesovém výběru.
+	// Keyboard-only selections use the button for the same insertion failure feedback.
 	showSelectionButton(selection.bounds, selection.text);
 	quoteText(selection.text);
 }
 
-/** Ukončí drženou zkratku až po uvolnění její klávesy, nikoli samotného Shiftu. */
+/** End repeat suppression when the shortcut key itself is released, independently of Shift. */
 function handleQuoteKeyUp(event: KeyboardEvent): void {
 	if (event.code === quoteShortcutKeyCode) {
 		quoteShortcutKeyCode = null;
@@ -192,7 +192,7 @@ function handleQuoteKeyUp(event: KeyboardEvent): void {
 	}
 }
 
-/** Ztracený keyup při přepnutí okna nesmí blokovat další běžné psaní. */
+/** Clear shortcut state on window blur so a missed keyup cannot affect later typing. */
 function clearQuoteShortcut(): void {
 	quoteShortcutKeyCode = null;
 	quoteShortcutSelection = null;
@@ -201,7 +201,7 @@ function clearQuoteShortcut(): void {
 document.addEventListener('selectionchange', rememberComposerCursor);
 document.addEventListener('mouseup', handleSelectionMouseUp);
 document.addEventListener('mousedown', handleSelectionMouseDown);
-// Zachycení na window při document_start předchází automatickému focusu stránky.
+// Capture on window at document_start before the page can redirect focus to the composer.
 window.addEventListener('keydown', handleQuoteKeyDown, true);
 window.addEventListener('keyup', handleQuoteKeyUp, true);
 window.addEventListener('blur', clearQuoteShortcut);

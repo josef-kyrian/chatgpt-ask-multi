@@ -1,5 +1,4 @@
-/* V2: no widget, only the floating "📎 Quote" fallback button that appears
-   next to a text selection when the native "Ask ChatGPT" popup doesn't. */
+/* Floating "📎 Quote" button shown next to text selections on ChatGPT pages. */
 
 #mq-sel-btn {
   position: fixed;

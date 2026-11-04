@@ -27,8 +27,8 @@ The same data that would go there if you typed manually: whatever you put in the
 
 ## Source
 
-The extension is open source ([GitHub](https://github.com/pranay0064/chatgpt-ask-multi)). Its runtime code is in `src/content.ts` and `src/composer.ts`, so you can audit everything it does.
+The extension is open source ([GitHub](https://github.com/josef-kyrian/chatgpt-ask-multi)), based on the [upstream project](https://github.com/pranay0064/chatgpt-ask-multi). Its runtime code is in `src/content.ts` and `src/composer.ts`, so you can audit everything it does.
 
 ## Contact
 
-Questions or concerns: open an issue at <https://github.com/pranay0064/chatgpt-ask-multi/issues>.
+Questions or concerns: open an issue at <https://github.com/josef-kyrian/chatgpt-ask-multi/issues>.

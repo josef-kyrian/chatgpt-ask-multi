@@ -1,98 +1,102 @@
 # Ask ChatGPT Multi
 
-> Stack multiple quoted follow-ups into one ChatGPT message — without ever leaving the composer.
+> Quote selected passages at your cursor, add comments, and send everything as one ChatGPT message.
 
-A tiny Chrome extension that adds a green **📎 Quote** button next to any text you select on chatgpt.com. Clicking it inserts the selection as a Markdown quote (`> selected text`) at your last cursor position in the composer, preserving existing text and formatting. One blank line separates the quote from the cursor where you can type your comment. Quote again → stacks below. Quote again → stacks below. Send when you're ready.
+A Chrome extension that adds a green **📎 Quote** button next to selected text on ChatGPT. Click it or press **`>`** to insert the passage at your last cursor position in the composer. The quote keeps literal Markdown markers, leaves one blank line for your comment, and scrolls the prompt editor to the insertion cursor.
 
-No widget. No side panel. No API key. ChatGPT's own "Ask ChatGPT" popup is left completely alone — use it when you want the native single-quote behavior, use our Quote button when you want to stack.
+This is [josef-kyrian/chatgpt-ask-multi](https://github.com/josef-kyrian/chatgpt-ask-multi), a fork of [pranay0064/chatgpt-ask-multi](https://github.com/pranay0064/chatgpt-ask-multi).
 
-![Demo: selecting multiple passages and stacking them as quoted follow-ups in one ChatGPT message](docs/demo.gif)
+No side panel or API key. You send the finished message yourself, using ChatGPT's normal Send button. ChatGPT's native **Ask ChatGPT** popup remains available.
 
----
+## Changes in this fork
+
+- **Insert at the remembered cursor.** Quote a passage while keeping your insertion point in the draft, including in the middle of existing text.
+- **Preserve the draft.** Insertion uses the editor's paste handler, preserving existing formatting, quotes, blank lines, and undo history.
+- **Keep literal Markdown.** Quoted lines use literal `>` markers, with one blank line between the quote and your next comment.
+- **Quote with `>`.** The shortcut uses the character produced by your keyboard layout and takes priority over ChatGPT's automatic composer focus.
+- **Keep the caret visible.** After insertion, the prompt editor scrolls to the caret, including when ChatGPT wraps pasted text in inline elements.
 
 ## Why
 
-ChatGPT's native "Ask ChatGPT" popup quotes **one** passage at a time and replaces any prior quote. If a long reply has five bullet points and you want to ask about four of them, you either:
+When a reply has several passages you want to discuss, you can collect the quotes and your comments in a single draft. Select a passage, quote it, write your comment, and repeat before sending.
 
-- send four separate follow-ups (loses shared context), or
-- paste quotes by hand (tedious and error-prone)
+The upstream demo shows the basic select-and-quote workflow:
 
-This extension adds a **📎 Quote** button next to any selection. Click it once for each passage you want to reference, type a comment under each, and send them all in one message. The native Ask ChatGPT popup keeps working as normal — use whichever fits your current flow.
-
----
+![Upstream demo: selecting passages and collecting quotes and comments in the composer](docs/demo.gif)
 
 ## Install
 
-### 👉 [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/gfimipjodfpoeocpboomepjgmocigfjb)
-
-One click, auto-updates, works in Chrome / Edge / Brave / Arc / any Chromium browser.
-
-### Alternative: unpacked zip
-
-<details>
-<summary>If you'd rather not use the store listing</summary>
-
-1. Download `ask-chatgpt-multi-vX.Y.Z.zip` from [**Releases**](https://github.com/pranay0064/chatgpt-ask-multi/releases)
-2. Unzip it somewhere you'll keep around
-3. Chrome → `chrome://extensions` → enable **Developer mode** → **Load unpacked** → pick the unzipped folder
-
-</details>
-
-### Build from source
-
-<details>
-<summary>For contributors / auditors</summary>
+Build this fork and load it as an unpacked extension:
 
 ```bash
-git clone https://github.com/pranay0064/chatgpt-ask-multi.git
+git clone https://github.com/josef-kyrian/chatgpt-ask-multi.git
 cd chatgpt-ask-multi
-npm install
+npm ci
 npm run build
 ```
 
-Then in Chrome: `chrome://extensions` → Developer mode → **Load unpacked** → pick `dist/`.
+1. Open `chrome://extensions` in Chrome.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and choose this repository's **`dist/`** directory.
+4. Open or refresh your ChatGPT tab.
 
-</details>
+The source files need a build before Chrome can load them. `dist/` is generated locally and is not committed to Git.
 
----
+The original [Chrome Web Store listing](https://chromewebstore.google.com/detail/gfimipjodfpoeocpboomepjgmocigfjb) belongs to the upstream project. Use the build above to install this fork's changes.
+
+### Updating an existing unpacked installation
+
+```bash
+git pull --ff-only
+npm ci
+npm run build
+```
+
+Then click the extension's **Reload** button on `chrome://extensions` and **refresh your ChatGPT tab**. Both reloads are needed to use the updated content script.
 
 ## Usage
 
 ### The basic flow
 
-1. In any ChatGPT reply, **select a passage** with your mouse
-2. Click the green **📎 Quote** button that appears next to the selection, or press **`>`**
+1. Place the caret where you want the quote in your draft. Add a new line first if you want it below existing text.
+2. In a ChatGPT reply, **select a passage** of at least two characters, then click **📎 Quote** or press **`>`**.
 3. The composer now contains:
-   ```
+
+   ```text
    > your selected passage
 
    ▮
    ```
-   (cursor on the blank line, ready to type)
-4. Type your comment/question for that passage
-5. Select another passage → **📎 Quote** → it stacks below
-6. Keep going as long as you want
-7. Hit the normal ChatGPT **Send** button (↑ arrow)
+
+   The quote is followed by one empty line, with the caret on the next line ready for your comment.
+4. Type your comment or question. Repeat from step 1 to add more quotes and comments.
+5. Hit ChatGPT's normal **Send** button when the draft is ready.
 
 Quotes are inserted at your last cursor position in the composer. If you haven't placed the cursor yet, they are added at the end. The `>` characters remain literal text in the draft, with one blank line before your next comment. Existing quotes, formatting, and blank lines are preserved.
 
 In a long draft, the composer keeps the insertion cursor visible instead of jumping to the beginning. This also applies when you insert a quote in the middle of the draft.
 
-The keyboard shortcut uses whichever key combination types `>` on your keyboard. It works with mouse or keyboard selections outside editable fields. Typing `>` in the composer or other inputs works normally; holding the shortcut does not insert duplicate quotes or extra characters.
+### Keyboard shortcut
 
-> ChatGPT's own **💬 Ask ChatGPT** popup is unchanged — it still quotes one passage in its native style. Use it when that's what you want; use our **📎 Quote** button when you want to stack.
+Use whichever key combination types **`>`** on your keyboard layout. The shortcut works with mouse or keyboard selections outside editable fields, even if ChatGPT keeps focus in the composer or moves it there when a modifier key is pressed.
+
+Without a selected passage outside an editable field, `>` remains ordinary typing. Holding the shortcut inserts a single quote without repeated quotes or stray `>` characters.
+
+ChatGPT's native **Ask ChatGPT** popup is separate from this extension's **📎 Quote** action and is left unchanged.
 
 ### Example
 
 Starting from a ChatGPT reply like:
-```
+
+```text
 • MergeTree stores files as marks, columns, checksums
 • Bloom filters work by hashing into bitmaps
 • Query planner chooses between full scans and index scans
 ```
 
 After three quote-and-comment cycles, your composer looks like:
-```
+
+```text
 > MergeTree stores files as marks, columns, checksums
 
 how are marks computed?
@@ -106,7 +110,7 @@ which hash function does ClickHouse use?
 when does it prefer full scans?
 ```
 
-Send that, ChatGPT addresses all three in one reply.
+Send all the quotes and comments together as one message.
 
 ---
 
@@ -116,6 +120,9 @@ Send that, ChatGPT addresses all three in one reply.
 - **No data leaves your browser.** Your selections and messages go only to chatgpt.com — exactly where they'd go if you typed them by hand. The extension has no servers, no telemetry, no analytics.
 - **No tracking.** No background requests, no bundled SDKs. The runtime code is in [src/content.ts](src/content.ts) and [src/composer.ts](src/composer.ts).
 - **Host permissions** are limited to `chatgpt.com` and `chat.openai.com`. The extension does nothing on any other site.
+- **Memory only.** Selections and remembered cursor positions stay in page memory. The extension neither reads nor changes the system clipboard and does not use browser storage.
+
+See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
 ---
 
@@ -126,6 +133,12 @@ Make sure you've selected at least 2 characters and that the extension is enable
 
 **Existing quotes or formatting get changed.**
 Quote inserts new Markdown text through the editor's paste handler instead of replacing the entire draft with plain text. After rebuilding, reload the extension and refresh chatgpt.com to pick up the updated content script.
+
+**The `>` shortcut types into the prompt instead of quoting.**
+Select at least two characters outside an editable field. Confirm you built this fork, reloaded the unpacked extension, and refreshed the ChatGPT tab. The shortcut matches the resulting `>` character on your keyboard layout.
+
+**A quote is inserted, but the caret stays out of view.**
+Reload the extension and refresh ChatGPT after building. Caret measurement handles the inline wrappers ChatGPT adds around pasted text, and scrolling follows the nested prompt containers. If it still fails on the current build, report it in this fork's [issues](https://github.com/josef-kyrian/chatgpt-ask-multi/issues).
 
 **The button says "Quote failed".**
 The composer was not found, is not editable, or did not accept the paste. Click in the message box, select the passage again, and retry. If it persists, the editor integration may need updating after a ChatGPT change.
@@ -146,6 +159,7 @@ Not supported. The extension only runs on chatgpt.com itself.
 - Selection changes remember the cursor for each composer instance before the user selects a passage elsewhere
 - Click handler calls `composer.insertQuote`, which restores that cursor and dispatches a paste containing an ordinary paragraph with literal Markdown quote markers and two trailing hard line breaks
 - The editor applies the insertion through its own paste handler, preserving existing document structure and undo history; plain textarea editors receive a Markdown blockquote through `setRangeText`
+- After rich-text insertion, caret visibility is checked over two animation frames. Measurement follows adjacent nodes outside pasted inline wrappers when the collapsed range has no rectangle; nested composer containers scroll only far enough to reveal the caret
 - Quoted text is escaped through DOM text nodes; the system clipboard is neither read nor modified
 - We deliberately do **not** touch ChatGPT's own "Ask ChatGPT" popup — users who want the native single-quote behavior still have it
 
@@ -156,7 +170,8 @@ Selection and button handling live in [src/content.ts](src/content.ts); cursor t
 ## Development
 
 ```bash
-npm install
+npm ci
+npx tsc --noEmit # TypeScript checks
 npm run dev     # rebuild on every save
 npm run build   # one-shot production build into dist/
 ```
@@ -178,7 +193,7 @@ Open to PRs on any of these:
 
 ## Contributing
 
-Issues and PRs welcome. Keep changes scoped — this extension should stay small and auditable. If you're adding a feature, please also note in the PR whether it could trip Chrome Web Store policies.
+Open issues and pull requests in [this fork](https://github.com/josef-kyrian/chatgpt-ask-multi). Keep changes scoped so the extension stays small and auditable. All repository content, including code comments, documentation, and user-facing text, is written in English; see [AGENTS.md](AGENTS.md).
 
 ---
 

@@ -194,13 +194,21 @@ function pasteQuote(editor: HTMLElement, markdown: string): boolean {
 	return event.defaultPrevented && editor.innerHTML !== previousContent;
 }
 
+/** Accept a live textarea or an explicit editing host, not a child that inherits editability. */
+export function isWritableEditor(editor: HTMLElement): boolean {
+	if (!editor.isConnected) {
+		return false;
+	}
+	if (editor instanceof HTMLTextAreaElement) {
+		return !editor.readOnly && !editor.matches(':disabled');
+	}
+	return editor.isContentEditable && (editor.contentEditable === 'true' || editor.contentEditable === 'plaintext-only');
+}
+
 /** Insert a quote at the last caret position and leave the caret ready for typing. */
 export function insertQuote(editor: HTMLElement, text: string): boolean {
 	const quote = text.trim().replace(/\r\n?/g, '\n');
-	if (!quote || !editor.isConnected) {
-		return false;
-	}
-	if (editor instanceof HTMLTextAreaElement ? editor.disabled || editor.readOnly : !editor.isContentEditable) {
+	if (!quote || !isWritableEditor(editor)) {
 		return false;
 	}
 

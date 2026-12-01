@@ -25,19 +25,53 @@ interface PageSelection {
 /** These modifiers may trigger automatic composer focus before the > character arrives. */
 const shortcutModifierKeys = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta']);
 
-/** Locate the draft editor without depending on ChatGPT's internal application state. */
+/** Recognize the legacy prompt and editors in the current composer input slot. */
+const composerEditorSelector = [
+	'#prompt-textarea',
+	'[data-composer-input]:is(textarea, [contenteditable])',
+	'[data-composer-input] :is(textarea, [contenteditable])',
+].join(', ');
+
+/** Exclude inactive composer copies without requiring the editor to be in the viewport. */
+function isAvailableComposerEditor(editor: HTMLElement): boolean {
+	const { width, height } = editor.getBoundingClientRect();
+	if (width <= 0 || height <= 0) {
+		return false;
+	}
+	for (let element: HTMLElement | null = editor; element; element = element.parentElement) {
+		if (element.hasAttribute('inert')) {
+			return false;
+		}
+		const style = window.getComputedStyle(element);
+		if (style.opacity === '0' || style.contentVisibility === 'hidden') {
+			return false;
+		}
+		if (element === editor && style.visibility !== 'visible') {
+			return false;
+		}
+	}
+	return true;
+}
+
+/** Resolve the live draft at insertion time without guessing between available editors. */
 function findComposer(): HTMLElement | null {
-	return (
-		document.getElementById('prompt-textarea') ??
-		(document.querySelector('form div[contenteditable="true"]') as HTMLElement | null) ??
-		(document.querySelector('form textarea') as HTMLElement | null)
-	);
+	let editor: HTMLElement | null = null;
+	for (const candidate of document.querySelectorAll(composerEditorSelector)) {
+		if (!(candidate instanceof HTMLElement) || !composer.isWritableEditor(candidate) || !isAvailableComposerEditor(candidate)) {
+			continue;
+		}
+		if (editor) {
+			return null;
+		}
+		editor = candidate;
+	}
+	return editor;
 }
 
 /** Keep the insertion point for the next quote when the browser selection changes. */
 function rememberComposerCursor(): void {
-	const editor = findComposer();
-	if (editor) {
+	const editor = document.activeElement;
+	if (editor instanceof HTMLElement && editor.matches(composerEditorSelector) && composer.isWritableEditor(editor)) {
 		composer.rememberCursor(editor);
 	}
 }
@@ -73,7 +107,9 @@ function quoteText(text: string): void {
 	}
 	if (selectionBtn) {
 		selectionBtn.textContent = '⚠ Quote failed';
-		selectionBtn.title = 'Could not insert the quote. Click in the message box and select the passage again.';
+		selectionBtn.title = editor
+			? 'Could not insert the quote. Click in the message box and select the passage again.'
+			: 'Could not find a single available ChatGPT message box.';
 	}
 }
 

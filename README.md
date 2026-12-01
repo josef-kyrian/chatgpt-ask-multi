@@ -141,7 +141,7 @@ Select at least two characters outside an editable field. Confirm you built this
 Reload the extension and refresh ChatGPT after building. Caret measurement handles the inline wrappers ChatGPT adds around pasted text, and scrolling follows the nested prompt containers. If it still fails on the current build, report it in this fork's [issues](https://github.com/josef-kyrian/chatgpt-ask-multi/issues).
 
 **The button says "Quote failed".**
-The composer was not found, is not editable, or did not accept the paste. Click in the message box, select the passage again, and retry. If it persists, the editor integration may need updating after a ChatGPT change.
+Check the button's tooltip. If no single message box is available, make sure your chat has one visible, editable composer and try again. If the editor did not accept the paste, click in the message box, select the passage again, and retry. If it persists, the editor integration may need updating after a ChatGPT change.
 
 **The composer selector stopped working after a chatgpt.com update.**
 The extension is small and there's one place to fix it: the `findComposer` helper at the top of [src/content.ts](src/content.ts). PRs welcome.
@@ -156,7 +156,7 @@ Not supported. The extension only runs on chatgpt.com itself.
 - Content script runs only on `chatgpt.com` / `chat.openai.com`, starting at `document_start` (see `manifest.json`)
 - `mouseup` listener watches for text selections and shows a small **📎 Quote** button positioned just below the selection's bounding box; pressing `>` with a selection outside editable fields invokes the same quote action
 - Keyboard events are captured on `window` before ChatGPT can redirect typing to the composer. A selection outside editable fields takes precedence over focus; it is also retained during a modifier-key combination in case focus moves before `>` arrives
-- Selection changes remember the cursor for each composer instance before the user selects a passage elsewhere
+- Selection changes remember the cursor for the focused composer editor. Quote resolves the destination at insertion time: it accepts exactly one visible, writable editor identified by `#prompt-textarea` or `[data-composer-input]`, never an unrelated form field or a hidden composer copy
 - Click handler calls `composer.insertQuote`, which restores that cursor and dispatches a paste containing an ordinary paragraph with literal Markdown quote markers and two trailing hard line breaks
 - The editor applies the insertion through its own paste handler, preserving existing document structure and undo history; plain textarea editors receive a Markdown blockquote through `setRangeText`
 - After rich-text insertion, caret visibility is checked over two animation frames. Measurement follows adjacent nodes outside pasted inline wrappers when the collapsed range has no rectangle; nested composer containers scroll only far enough to reveal the caret
